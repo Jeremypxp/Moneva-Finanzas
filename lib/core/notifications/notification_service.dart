@@ -31,29 +31,45 @@ class NotificationService {
     required int hour,
   }) async {
     await initialize();
-    await platform.invokeMethod('scheduleWeekly', {
-      'enabled': enabled,
-      'hour': hour,
-    });
+    try {
+      await platform.invokeMethod('scheduleWeekly', {
+        'enabled': enabled,
+        'hour': hour,
+      });
+    } on PlatformException catch (e) {
+      throw Exception('No se pudo programar la notificación: ${e.message ?? e.code}');
+    }
   }
 
   /// Solicita el permiso de notificaciones (Android 13+).
   Future<bool> requestPermission() async {
     await initialize();
-    final result = await platform.invokeMethod<bool>('requestPermission');
-    return result ?? false;
+    try {
+      final result = await platform.invokeMethod<bool>('requestPermission');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      throw Exception('No se pudo solicitar el permiso: ${e.message ?? e.code}');
+    }
   }
 
   /// Abre los ajustes de la aplicación en Android para permitir al usuario
   /// gestionar los permisos de notificaciones manualmente.
   Future<void> openAppSettings() async {
     await initialize();
-    await platform.invokeMethod('openAppSettings');
+    try {
+      await platform.invokeMethod('openAppSettings');
+    } on PlatformException catch (e) {
+      throw Exception('No se pudieron abrir los ajustes: ${e.message ?? e.code}');
+    }
   }
 
   /// Cancela todas las notificaciones programadas.
   Future<void> cancelAll() async {
     await initialize();
-    await platform.invokeMethod('cancelAll');
+    try {
+      await platform.invokeMethod('cancelAll');
+    } on PlatformException catch (e) {
+      throw Exception('No se pudieron cancelar las notificaciones: ${e.message ?? e.code}');
+    }
   }
 }

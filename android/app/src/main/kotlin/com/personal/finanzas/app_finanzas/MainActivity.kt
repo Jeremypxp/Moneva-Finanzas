@@ -90,7 +90,7 @@ class MainActivity : FlutterActivity() {
             calendar.add(java.util.Calendar.DAY_OF_MONTH, 7)
         }
 
-        alarmManager.setExactAndAllowWhileIdle(
+        alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             calendar.timeInMillis,
             pendingIntent
@@ -159,6 +159,33 @@ class MainActivity : FlutterActivity() {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManagerCompat
         notificationManager.notify(NOTIFICATION_ID, builder.build())
     }
+
+    /**
+     * Reprograma la notificación para el domingo siguiente a la misma hora.
+     * Se llama automáticamente tras mostrar la notificación.
+     */
+    fun scheduleNextWeek() {
+        val context = applicationContext
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, NotificationReceiver::class.java)
+        intent.action = "com.personal.finanzas.app_finanzas.WEEKLY_NOTIFICATION"
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val calendar = java.util.Calendar.getInstance()
+        calendar.timeInMillis = System.currentTimeMillis()
+        calendar.add(java.util.Calendar.DAY_OF_MONTH, 7)
+
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            calendar.timeInMillis,
+            pendingIntent
+        )
+    }
 }
 
 class NotificationReceiver : BroadcastReceiver() {
@@ -166,6 +193,7 @@ class NotificationReceiver : BroadcastReceiver() {
         if (intent?.action == "com.personal.finanzas.app_finanzas.WEEKLY_NOTIFICATION") {
             context?.let { ctx ->
                 MainActivityHolder.instance?.showNotification(ctx)
+                MainActivityHolder.instance?.scheduleNextWeek()
             }
         }
     }
