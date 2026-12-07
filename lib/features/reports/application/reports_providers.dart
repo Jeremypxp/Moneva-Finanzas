@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/di.dart';
 import '../domain/report_data.dart';
@@ -45,24 +46,48 @@ final previousWeekReportProvider =
 class _WeeklyNotificationSettings {
   bool enabled = false;
   int hour = 18;
+
+  _WeeklyNotificationSettings({this.enabled = false, this.hour = 18});
 }
 
 class _WeeklyNotificationSettingsNotifier
-    extends Notifier<_WeeklyNotificationSettings> {
+    extends AsyncNotifier<_WeeklyNotificationSettings> {
+  late final SharedPreferences _prefs;
+
+  static const _keyEnabled = 'weekly_notif_enabled';
+  static const _keyHour = 'weekly_notif_hour';
+
   @override
-  _WeeklyNotificationSettings build() => _WeeklyNotificationSettings();
+  Future<_WeeklyNotificationSettings> build() async {
+    _prefs = await SharedPreferences.getInstance();
+    final enabled = _prefs.getBool(_keyEnabled) ?? false;
+    final hour = _prefs.getInt(_keyHour) ?? 18;
+    return _WeeklyNotificationSettings(enabled: enabled, hour: hour);
+  }
 
   void toggle(bool enabled) {
-    state = state..enabled = enabled;
+    state = AsyncValue.data(
+      _WeeklyNotificationSettings(
+        enabled: enabled,
+        hour: state.value?.hour ?? 18,
+      ),
+    );
+    _prefs.setBool(_keyEnabled, enabled);
   }
 
   void setHour(int hour) {
-    state = state..hour = hour;
+    state = AsyncValue.data(
+      _WeeklyNotificationSettings(
+        enabled: state.value?.enabled ?? false,
+        hour: hour,
+      ),
+    );
+    _prefs.setInt(_keyHour, hour);
   }
 }
 
 final weeklyNotificationSettingsProvider =
-    NotifierProvider<_WeeklyNotificationSettingsNotifier, _WeeklyNotificationSettings>(
+    AsyncNotifierProvider<_WeeklyNotificationSettingsNotifier, _WeeklyNotificationSettings>(
       _WeeklyNotificationSettingsNotifier.new,
     );
 

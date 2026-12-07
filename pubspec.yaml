@@ -46,6 +46,7 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.18.3
   app_links: ^7.2.2
+  shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:

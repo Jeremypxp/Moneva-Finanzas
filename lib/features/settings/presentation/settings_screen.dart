@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,10 +123,16 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               Consumer(
                 builder: (context, ref, child) {
-                  final enabled =
-                      ref.watch(weeklyNotificationSettingsProvider).enabled;
-                  final hour =
-                      ref.watch(weeklyNotificationSettingsProvider).hour;
+                  final notifier =
+                      ref.read(weeklyNotificationSettingsProvider.notifier);
+                  final enabled = ref.read(
+                    weeklyNotificationSettingsProvider,
+                  ).value?.enabled ??
+                      false;
+                  final hour = ref.read(
+                    weeklyNotificationSettingsProvider,
+                  ).value?.hour ??
+                      18;
                   return ListTile(
                     leading: const _LeadingIcon(
                       icon: Icons.notifications_outlined,
@@ -139,12 +147,15 @@ class SettingsScreen extends ConsumerWidget {
                       value: enabled,
                       onChanged: (newValue) async {
                         final service = ref.read(notificationServiceProvider);
+                        // Toggle optimista: actualizar estado primero
+                        notifier.toggle(newValue);
                         try {
                           await service.scheduleWeekly(
                             enabled: newValue,
                             hour: ref.read(
                               weeklyNotificationSettingsProvider,
-                            ).hour,
+                            ).value?.hour ??
+                                18,
                           );
                           if (newValue && context.mounted) {
                             final granted =
@@ -154,6 +165,8 @@ class SettingsScreen extends ConsumerWidget {
                             }
                           }
                         } catch (e) {
+                          // Revertir si falla
+                          notifier.toggle(!newValue);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context)
                               ..hideCurrentSnackBar()
@@ -164,10 +177,6 @@ class SettingsScreen extends ConsumerWidget {
                                   ),
                                 ),
                               );
-                            // Revertir el switch si falla
-                            ref.read(
-                              weeklyNotificationSettingsProvider.notifier,
-                            ).toggle(!newValue);
                           }
                         }
                       },
@@ -180,7 +189,7 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const _LeadingIcon(icon: Icons.access_time_outlined),
                 title: const Text('Hora del resumen'),
                 subtitle: Text(
-                  '${ref.watch(weeklyNotificationSettingsProvider).hour.toString().padLeft(2, '0')}:00',
+                  '${ref.watch(weeklyNotificationSettingsProvider).value?.hour.toString().padLeft(2, '0') ?? '18'}:00',
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                 onTap: () => _selectNotificationTime(context, ref),
@@ -433,28 +442,47 @@ class SettingsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final currentHour = ref.watch(weeklyNotificationSettingsProvider).hour;
+    final currentHour =
+        ref.read(weeklyNotificationSettingsProvider).value?.hour ?? 18;
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: currentHour, minute: 0),
     );
     if (picked != null && context.mounted) {
-      ref.read(weeklyNotificationSettingsProvider.notifier).setHour(picked.hour);
+      final notifier =
+          ref.read(weeklyNotificationSettingsProvider.notifier);
+      notifier.setHour(picked.hour);
       final service = ref.read(notificationServiceProvider);
-      final enabled = ref.read(weeklyNotificationSettingsProvider).enabled;
+      final enabled =
+          ref.read(weeklyNotificationSettingsProvider).value?.enabled ??
+              false;
       if (enabled) {
-        await service.scheduleWeekly(
-          enabled: true,
-          hour: picked.hour,
-        );
-        if (context.mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(
-                content: Text('Hora del resumen semanal actualizada.'),
-              ),
-            );
+        try {
+          await service.scheduleWeekly(
+            enabled: true,
+            hour: picked.hour,
+          );
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text('Hora del resumen semanal actualizada.'),
+                ),
+              );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'No se pudo reprogramar la notificación: $e',
+                  ),
+                ),
+              );
+          }
         }
       }
     }
