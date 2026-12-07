@@ -6,6 +6,7 @@ import '../../../app/di.dart';
 import '../../../app/theme.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/domain/auth_failure.dart';
+import '../../reports/application/reports_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -124,9 +125,44 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 title: const Text('Resumen semanal'),
                 subtitle: const Text(
-                  'Notificaciones semanales próximamente.',
+                  'Recibe un aviso los domingos con tu reporte de la semana.',
                 ),
-                trailing: _StatusBadge(label: 'Próximamente'),
+                trailing: Switch(
+                  value: ref.watch(weeklyNotificationSettingsProvider).enabled,
+                  onChanged: (value) async {
+                    final service = ref.read(notificationServiceProvider);
+                    await service.scheduleWeekly(
+                      enabled: value,
+                      hour: ref.watch(weeklyNotificationSettingsProvider).hour,
+                    );
+                    if (value) {
+                      final granted = await service.requestPermission();
+                      if (!granted && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Permiso de notificaciones denegado. '
+                                'Actívalo en Ajustes del sistema y el reporte '
+                                'seguirá disponible en la app.',
+                              ),
+                            ),
+                          );
+                      }
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1, indent: 58),
+              ListTile(
+                leading: const _LeadingIcon(icon: Icons.access_time_outlined),
+                title: const Text('Hora del resumen'),
+                subtitle: Text(
+                  '${ref.watch(weeklyNotificationSettingsProvider).hour.toString().padLeft(2, '0')}:00',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                onTap: () => _selectNotificationTime(context, ref),
               ),
             ],
           ),
@@ -324,6 +360,37 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _selectNotificationTime(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final currentHour = ref.watch(weeklyNotificationSettingsProvider).hour;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: currentHour, minute: 0),
+    );
+    if (picked != null && context.mounted) {
+      ref.read(weeklyNotificationSettingsProvider).hour = picked.hour;
+      final service = ref.read(notificationServiceProvider);
+      final enabled = ref.read(weeklyNotificationSettingsProvider).enabled;
+      if (enabled) {
+        await service.scheduleWeekly(
+          enabled: true,
+          hour: picked.hour,
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Hora del resumen semanal actualizada.'),
+              ),
+            );
+        }
+      }
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'app/di.dart';
 import 'core/config/supabase_config.dart';
+import 'core/notifications/notification_service.dart';
 import 'features/auth/application/auth_deep_link_handler.dart';
 
 Future<void> main() async {
@@ -38,6 +39,9 @@ Future<void> main() async {
       );
     }
   }
+
+  // Inicializa el servicio de notificaciones locales (resumen semanal).
+  await NotificationService.instance.initialize();
 
   runApp(
     ProviderScope(

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/database/app_database.dart';
+import '../core/notifications/notification_service.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/disabled_auth_repository.dart';
 import '../features/auth/data/supabase_auth_repository.dart';
@@ -41,4 +42,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     return const DisabledAuthRepository();
   }
   return SupabaseAuthRepository(Supabase.instance.client);
+});
+
+/// Servicio de notificaciones locales (resumen semanal).
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService.instance;
 });

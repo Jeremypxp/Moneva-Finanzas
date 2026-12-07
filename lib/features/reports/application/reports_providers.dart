@@ -35,6 +35,12 @@ class ReportController extends AsyncNotifier<ReportData> {
   }
 }
 
+/// Reporte de la semana anterior, usado para comparaciones en los insights.
+final previousWeekReportProvider =
+    AsyncNotifierProvider<PreviousWeekReportController, ReportData?>(
+  PreviousWeekReportController.new,
+);
+
 /// Estado de la notificación semanal.
 class _WeeklyNotificationSettings {
   bool enabled = false;
@@ -43,12 +49,6 @@ class _WeeklyNotificationSettings {
 
 final weeklyNotificationSettingsProvider =
     Provider<_WeeklyNotificationSettings>((ref) => _WeeklyNotificationSettings());
-
-/// Reporte de la semana anterior, usado para comparaciones en los insights.
-final previousWeekReportProvider =
-    AsyncNotifierProvider<PreviousWeekReportController, ReportData?>(
-  PreviousWeekReportController.new,
-);
 
 class PreviousWeekReportController
     extends AsyncNotifier<ReportData?> {

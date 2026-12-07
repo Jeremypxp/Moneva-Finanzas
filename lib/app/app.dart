@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'router.dart';
 import 'theme.dart';
 
+import '../app/di.dart';
 import '../features/auth/application/auth_providers.dart';
 
 class MonevaApp extends ConsumerWidget {
@@ -23,6 +24,20 @@ class MonevaApp extends ConsumerWidget {
             return;
           }
           context.go('/auth-callback');
+        });
+      }
+    });
+
+    // Navega a Reportes al tocar la notificación del resumen semanal.
+    ref.listen(notificationServiceProvider.select(
+      (service) => service.notificationTapRoute.value,
+    ), (_, route) {
+      if (route != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) {
+            return;
+          }
+          context.go(route);
         });
       }
     });
