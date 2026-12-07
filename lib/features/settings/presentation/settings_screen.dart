@@ -119,40 +119,61 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           _SettingsCard(
             children: [
-              ListTile(
-                leading: const _LeadingIcon(
-                  icon: Icons.notifications_outlined,
-                ),
-                title: const Text('Resumen semanal'),
-                subtitle: const Text(
-                  'Recibe un aviso los domingos con tu reporte de la semana.',
-                ),
-                trailing: Switch(
-                  value: ref.watch(weeklyNotificationSettingsProvider).enabled,
-                  onChanged: (value) async {
-                    final service = ref.read(notificationServiceProvider);
-                    await service.scheduleWeekly(
-                      enabled: value,
-                      hour: ref.watch(weeklyNotificationSettingsProvider).hour,
-                    );
-                    if (value) {
-                      final granted = await service.requestPermission();
-                      if (!granted && context.mounted) {
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Permiso de notificaciones denegado. '
-                                'Actívalo en Ajustes del sistema y el reporte '
-                                'seguirá disponible en la app.',
-                              ),
-                            ),
+              Consumer(
+                builder: (context, ref, child) {
+                  final enabled =
+                      ref.watch(weeklyNotificationSettingsProvider).enabled;
+                  final hour =
+                      ref.watch(weeklyNotificationSettingsProvider).hour;
+                  return ListTile(
+                    leading: const _LeadingIcon(
+                      icon: Icons.notifications_outlined,
+                    ),
+                    title: const Text('Resumen semanal'),
+                    subtitle: Text(
+                      enabled
+                          ? 'Recibe un aviso los domingos a las ${hour.toString().padLeft(2, '0')}:00.'
+                          : 'Recibe un aviso los domingos con tu reporte de la semana.',
+                    ),
+                    trailing: Switch(
+                      value: enabled,
+                      onChanged: (newValue) async {
+                        final service = ref.read(notificationServiceProvider);
+                        try {
+                          await service.scheduleWeekly(
+                            enabled: newValue,
+                            hour: ref.read(
+                              weeklyNotificationSettingsProvider,
+                            ).hour,
                           );
-                      }
-                    }
-                  },
-                ),
+                          if (newValue && context.mounted) {
+                            final granted =
+                                await service.requestPermission();
+                            if (!granted) {
+                              _showPermissionDialog(context, ref);
+                            }
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'No se pudo configurar las notificaciones: $e',
+                                  ),
+                                ),
+                              );
+                            // Revertir el switch si falla
+                            ref.read(
+                              weeklyNotificationSettingsProvider.notifier,
+                            ).toggle(!newValue);
+                          }
+                        }
+                      },
+                    ),
+                  );
+                },
               ),
               const Divider(height: 1, indent: 58),
               ListTile(
@@ -362,6 +383,52 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  void _showPermissionDialog(BuildContext context, WidgetRef ref) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Permiso de notificaciones'),
+        content: const Text(
+          'Para recibir el resumen semanal, Moneva necesita el permiso de '
+          'notificaciones. ¿Deseas abrir los ajustes de la aplicación para '
+          'habilitarlo?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _openAppSettings(context, ref);
+            },
+            child: const Text('Abrir ajustes'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAppSettings(BuildContext context, WidgetRef ref) async {
+    final service = ref.read(notificationServiceProvider);
+    try {
+      await service.openAppSettings();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No se pudieron abrir los ajustes del sistema.',
+              ),
+            ),
+          );
+      }
+    }
+  }
+
   Future<void> _selectNotificationTime(
     BuildContext context,
     WidgetRef ref,
@@ -372,7 +439,7 @@ class SettingsScreen extends ConsumerWidget {
       initialTime: TimeOfDay(hour: currentHour, minute: 0),
     );
     if (picked != null && context.mounted) {
-      ref.read(weeklyNotificationSettingsProvider).hour = picked.hour;
+      ref.read(weeklyNotificationSettingsProvider.notifier).setHour(picked.hour);
       final service = ref.read(notificationServiceProvider);
       final enabled = ref.read(weeklyNotificationSettingsProvider).enabled;
       if (enabled) {

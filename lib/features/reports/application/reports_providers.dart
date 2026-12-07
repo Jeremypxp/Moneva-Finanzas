@@ -47,8 +47,24 @@ class _WeeklyNotificationSettings {
   int hour = 18;
 }
 
+class _WeeklyNotificationSettingsNotifier
+    extends Notifier<_WeeklyNotificationSettings> {
+  @override
+  _WeeklyNotificationSettings build() => _WeeklyNotificationSettings();
+
+  void toggle(bool enabled) {
+    state = state..enabled = enabled;
+  }
+
+  void setHour(int hour) {
+    state = state..hour = hour;
+  }
+}
+
 final weeklyNotificationSettingsProvider =
-    Provider<_WeeklyNotificationSettings>((ref) => _WeeklyNotificationSettings());
+    NotifierProvider<_WeeklyNotificationSettingsNotifier, _WeeklyNotificationSettings>(
+      _WeeklyNotificationSettingsNotifier.new,
+    );
 
 class PreviousWeekReportController
     extends AsyncNotifier<ReportData?> {

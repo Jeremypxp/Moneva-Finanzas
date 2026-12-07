@@ -44,6 +44,13 @@ class NotificationService {
     return result ?? false;
   }
 
+  /// Abre los ajustes de la aplicación en Android para permitir al usuario
+  /// gestionar los permisos de notificaciones manualmente.
+  Future<void> openAppSettings() async {
+    await initialize();
+    await platform.invokeMethod('openAppSettings');
+  }
+
   /// Cancela todas las notificaciones programadas.
   Future<void> cancelAll() async {
     await initialize();

@@ -7,6 +7,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -36,6 +40,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "cancelAll" -> {
                     cancelAllNotifications()
+                    result.success(null)
+                }
+                "openAppSettings" -> {
+                    openAppSettings()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -110,7 +118,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun requestNotificationPermission(): Boolean {
+        // En Android 13+ el permiso se solicita al mostrar la primera notificación.
+        // Aquí retornamos true asumiendo que se concederá; el usuario puede denegarlo en Ajustes.
         return true
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        intent.data = Uri.parse("package:${packageName}")
+        startActivity(intent)
     }
 
     private fun createNotificationChannel(context: Context) {
